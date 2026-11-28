@@ -64,7 +64,7 @@ O banco tem **5 entidades** (profissional, cliente, serviço, agendamento, pagam
 
 O **MER** (Modelo Entidade-Relacionamento) é o desenho que mostra as "coisas" do sistema (entidades), suas informações (atributos) e como se ligam (relacionamentos).
 
-![MER do Salão de Beleza](imagens/mer_salao_de_beleza.drawio.pdf)
+![MER do Salão de Beleza](mer_salao_de_beleza.drawio.png)
 
 > O relacionamento **INCLUI** também tem um atributo próprio: `valor_cobrado`. Ele depende do par (agendamento, serviço), e por isso pertence ao relacionamento, não a uma das entidades.
 
