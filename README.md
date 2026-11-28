@@ -21,10 +21,11 @@ Projeto acadêmico da disciplina de **Banco de Dados**. O sistema controla o dia
 11. [Item 9: Gatilho (trigger)](#11-item-9-gatilho-trigger)
 12. [Item 10: Índice](#12-item-10-índice)
 13. [Item 11: Transação e ACID](#13-item-11-transação-e-acid)
-14. [Checklist dos requisitos](#14-checklist-dos-requisitos)
-15. [Como executar](#15-como-executar)
-16. [Perguntas que podem aparecer na apresentação](#16-perguntas-que-podem-aparecer-na-apresentação)
-17. [Glossário](#17-glossário)
+14. [Requisito adicional: conexão aplicação-banco (Python)](#14-requisito-adicional-conexão-aplicação-banco-python)
+15. [Checklist dos requisitos](#15-checklist-dos-requisitos)
+16. [Como executar](#16-como-executar)
+17. [Perguntas que podem aparecer na apresentação](#17-perguntas-que-podem-aparecer-na-apresentação)
+18. [Glossário](#18-glossário)
 
 ---
 
@@ -53,6 +54,7 @@ O banco tem **5 entidades** (profissional, cliente, serviço, agendamento, pagam
 | `05` agendamento_servico | tabela de ligação + dados de teste |
 | `06` pagamento | tabela `pagamento` + dados de teste |
 | `07` requisitos do projeto | itens 2 a 11 (normalização, álgebra, ALTER TABLE, DML, view, função, procedure, trigger, índice, transação) |
+| `aplicacao_python/` | aplicação em Python (driver, DAO, consulta parametrizada); ver seção 14 |
 
 **Ordem de execução:** banco, depois `01` a `06` (nessa ordem, pois as tabelas dependem umas das outras), e por último o `07`.
 
@@ -393,7 +395,106 @@ Uma **transação** agrupa vários comandos para que aconteçam **juntos ou não
 
 ---
 
-## 14. Checklist dos requisitos
+## 14. Requisito adicional: conexão aplicação-banco (Python)
+
+Até aqui tudo rodava dentro do MySQL. Este requisito mostra uma **aplicação** (programa em Python) conversando com o banco, com **consulta parametrizada** e o padrão **DAO**.
+
+### Estrutura (pasta `aplicacao_python/`)
+
+| Arquivo | Função |
+|---|---|
+| `requirements.txt` | dependência: o driver `mysql-connector-python` |
+| `conexao.py` | abre a conexão (host, usuário e senha vêm de variáveis de ambiente, não do código) |
+| `cliente_dao.py` | DAO de `cliente`: inserir, buscar, listar, atualizar e remover |
+| `agendamento_dao.py` | DAO de agendamento: usa a view, a função, a procedure e uma transação |
+| `main.py` | programa que demonstra tudo |
+
+### Driver
+
+O **driver** é a biblioteca que permite ao programa falar com o MySQL. Aqui, `mysql-connector-python`.
+
+### Consulta parametrizada (prevenção de SQL injection)
+
+**SQL injection** é um ataque em que a pessoa digita comandos SQL num campo para burlar o sistema. A defesa é **nunca colar o texto digitado dentro do SQL**: o valor vai separado, por um marcador `%s`.
+
+```python
+# SEGURO: o valor viaja separado do comando
+cursor.execute("SELECT * FROM cliente WHERE email = %s", (email,))
+
+# INSEGURO (só para demonstração): o texto vira parte do comando
+cursor.execute("SELECT * FROM cliente WHERE email = '" + email + "'")
+```
+
+Com o texto `' OR '1'='1`, a versão insegura devolve **todos** os clientes, e a segura devolve **nenhum**, porque trata o texto apenas como um e-mail. O `main.py` mostra os dois lado a lado.
+
+### Padrão DAO (Data Access Object)
+
+Cada DAO é uma classe que concentra **todo o SQL** de uma entidade. O resto do programa chama `clientes.buscar_por_id(1)` sem saber SQL. Vantagens: se uma tabela mudar, só o DAO muda, e o código fica mais fácil de testar.
+
+### Como a aplicação reaproveita o banco
+
+| Método do DAO | Usa | Item |
+|---|---|---|
+| `listar_agenda_do_dia` | `vw_agenda_recepcao` | 7 |
+| `total_do_agendamento` | `fn_total_agendamento` | 8 |
+| `registrar_pagamento` | `sp_registrar_pagamento` | 8 |
+| `marcar_atendimento` | transação com `COMMIT` e `ROLLBACK`; o trigger barra conflito de horário | 9 e 11 |
+
+### Como rodar (terminal do VS Code)
+
+O terminal do VS Code costuma abrir o **Prompt de Comando (CMD)**. Nele, as variáveis se definem com `set` (sem aspas e sem espaços ao redor do `=`):
+
+```
+cd aplicacao_python
+pip install -r requirements.txt
+set DB_PORT=3307
+set DB_PASSWORD=sua_senha
+python main.py
+```
+
+Se o terminal for o **PowerShell**, troque os `set` por `$env:DB_PORT = "3307"` e `$env:DB_PASSWORD = "sua_senha"`.
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `DB_PASSWORD` | senha do MySQL (se faltar, o programa pergunta) | nenhum |
+| `DB_PORT` | porta do MySQL (use a que aparece no Workbench) | `3306` |
+| `DB_HOST` | endereço do servidor | `localhost` |
+| `DB_USER` | usuário | `root` |
+| `DB_NAME` | nome do banco | `salao_beleza` |
+
+Opções do `main.py`:
+
+```
+python main.py             # demonstração segura (não deixa dados novos)
+python main.py --marcar    # também marca um atendimento (transação com COMMIT)
+python main.py --pagar     # também paga o agendamento 3 (procedure)
+```
+
+> Antes de rodar, o banco precisa estar criado e populado (arquivos das tabelas e o de requisitos). As opções `--marcar` e `--pagar` gravam dados e não se repetem: na segunda vez, o trigger barra o conflito de horário e a procedure responde "Este agendamento já foi pago". Esses erros são o comportamento esperado.
+
+### O que a demonstração mostra
+
+| Parte | O que acontece | Resultado esperado |
+|---|---|---|
+| 1 | CRUD de cliente (insere, busca, atualiza, lista e remove) | cliente criado e removido, banco intacto |
+| 2 | SQL injection com o texto `' OR '1'='1` | versão insegura devolve **todos** os clientes; a segura devolve **0** |
+| 3 | agenda do dia pela view e total pela função | Ana Paula, Camila Souza, total 140.00 |
+| 4 | tentativa de marcar horário já ocupado | erro do trigger: "Conflito: a profissional já tem atendimento neste dia e horário." e `ROLLBACK` |
+| 5 (`--marcar`) | marca atendimento com 2 serviços | agendamento criado (`COMMIT`), total 140.00 |
+| 6 (`--pagar`) | chama a procedure de pagamento | pagamento registrado, ou erro de regra se já estava pago |
+
+### Problemas comuns
+
+| Mensagem | Causa | Solução |
+|---|---|---|
+| `WinError 10061` / conexão recusada | MySQL desligado ou porta errada | iniciar o serviço (`services.msc`) e definir `DB_PORT` |
+| `Access denied` | senha ou usuário errados | conferir `DB_PASSWORD` e `DB_USER` |
+| `Unknown database` | banco ainda não criado | criar o `salao_beleza` e rodar os arquivos |
+| `Get-Service`/`$env:` "não é reconhecido" | terminal é o CMD, não o PowerShell | usar `sc query` e `set` no CMD |
+
+---
+
+## 15. Checklist dos requisitos
 
 | # | Requisito | Onde está | Situação |
 |---|---|---|---|
@@ -408,10 +509,11 @@ Uma **transação** agrupa vários comandos para que aconteçam **juntos ou não
 | 9 | Trigger | seção 11 | Atendido |
 | 10 | Índice com `EXPLAIN` | seção 12 | Atendido |
 | 11 | Transação com `COMMIT`, `ROLLBACK` e ACID | seção 13 | Atendido |
+| Adicional | Conexão aplicação-BD (driver, consulta parametrizada, DAO) | seção 14, pasta `aplicacao_python/` | Atendido |
 
 ---
 
-## 15. Como executar
+## 16. Como executar
 
 1. Abra o **MySQL Workbench** (ou o cliente `mysql`). Os blocos com `DELIMITER` (função, procedure e trigger) precisam de um deles.
 2. Rode a criação do banco: `CREATE DATABASE IF NOT EXISTS salao_beleza;`
@@ -423,7 +525,7 @@ Uma **transação** agrupa vários comandos para que aconteçam **juntos ou não
 
 ---
 
-## 16. Perguntas que podem aparecer na apresentação
+## 17. Perguntas que podem aparecer na apresentação
 
 **Por que o N:M virou uma tabela?**
 Porque uma célula não pode guardar vários serviços (quebraria a 1FN). A tabela `agendamento_servico` guarda um serviço por linha, sem limite, e ainda carrega o `valor_cobrado`.
@@ -440,12 +542,18 @@ Hoje ele atua só no `INSERT`. Um `BEFORE UPDATE` com a mesma lógica fecharia e
 **O índice ajuda com poucas linhas?**
 No tempo, não. O que se demonstra é a mudança do `EXPLAIN` de `ALL` (lê tudo) para `ref` (usa o índice).
 
+**Como a aplicação evita SQL injection?**
+Todas as consultas usam parâmetros (`%s`): o valor vai separado do comando, então o banco o trata sempre como dado. O `main.py` mostra a versão insegura e a segura lado a lado.
+
+**Por que usar DAO?**
+Para concentrar o SQL em um só lugar. O resto do programa não precisa saber SQL, e uma mudança na tabela afeta só o DAO.
+
 **O `ROLLBACK` desfaz o número do ID?**
 Os dados são desfeitos, mas o contador do `AUTO_INCREMENT` não volta. O próximo agendamento pode "pular" um número, e isso é normal.
 
 ---
 
-## 17. Glossário
+## 18. Glossário
 
 | Termo | Significado simples |
 |---|---|
@@ -463,3 +571,7 @@ Os dados são desfeitos, mas o contador do `AUTO_INCREMENT` não volta. O próxi
 | **Índice** | estrutura que acelera buscas, como o índice de um livro |
 | **Transação** | grupo de comandos que acontecem juntos ou não acontecem |
 | **ACID** | as 4 garantias de uma transação: Atomicidade, Consistência, Isolamento e Durabilidade |
+| **Driver** | biblioteca que permite a um programa conversar com o banco |
+| **Consulta parametrizada** | SQL com marcadores (`%s`) em que os valores vão separados, evitando SQL injection |
+| **SQL injection** | ataque que usa um campo de texto para inserir comandos SQL |
+| **DAO** | classe que concentra o acesso ao banco de uma entidade |
