@@ -27,7 +27,10 @@ class AgendamentoDAO:
         cursor = self.conexao.cursor(dictionary=True)
         try:
             cursor.execute(sql, (data,))
-            return cursor.fetchall()
+            linhas = cursor.fetchall()
+            for linha in linhas:
+                linha["horario"] = str(linha["horario"])  # 14:00:00 em vez de timedelta
+            return linhas
         finally:
             cursor.close()
 
@@ -86,6 +89,9 @@ class AgendamentoDAO:
 
         cursor = self.conexao.cursor()
         try:
+            # O driver abre uma transação sozinha a cada consulta anterior.
+            # Encerramos qualquer uma pendente para começar a nossa do zero.
+            self.conexao.rollback()
             self.conexao.start_transaction()
             cursor.execute(sql_agendamento,
                            (data, horario, observacoes,
