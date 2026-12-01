@@ -55,6 +55,7 @@ O banco tem **5 entidades** (profissional, cliente, serviço, agendamento, pagam
 | `06` pagamento | tabela `pagamento` + dados de teste |
 | `07` requisitos do projeto | itens 2 a 11 (normalização, álgebra, ALTER TABLE, DML, view, função, procedure, trigger, índice, transação) |
 | `aplicacao_python/` | aplicação em Python (driver, DAO, consulta parametrizada); ver seção 14 |
+| `interface_salao.py` | interface gráfica em Tkinter, em tom rosa; ver seção 14 |
 
 **Ordem de execução:** banco, depois `01` a `06` (nessa ordem, pois as tabelas dependem umas das outras), e por último o `07`.
 
@@ -492,6 +493,43 @@ python main.py --pagar     # também paga o agendamento 3 (procedure)
 | `Unknown database` | banco ainda não criado | criar o `salao_beleza` e rodar os arquivos |
 | `Get-Service`/`$env:` "não é reconhecido" | terminal é o CMD, não o PowerShell | usar `sc query` e `set` no CMD |
 
+### Interface gráfica (Tkinter)
+
+Além do `main.py`, o projeto tem uma **interface com janelas**, o `interface_salao.py`. Ela fica em **um arquivo só**, com tema rosa, e usa o mesmo banco. **Tkinter** é a biblioteca do Python para criar janelas e telas (já vem instalada no Python do Windows).
+
+| Tela | O que faz | O que do banco ela usa |
+|---|---|---|
+| Início | atalhos, números do salão e os próximos atendimentos | view, consultas de pendências e receita |
+| Agenda | lista os atendimentos, filtra por dia e mostra o total ao clicar | view `vw_agenda_recepcao` e função `fn_total_agendamento` |
+| Agenda (botão) | registra o pagamento (Pix, Cartão ou Dinheiro) | procedure `sp_registrar_pagamento` |
+| Novo atendimento | escolhe cliente, profissional, data, horário e serviços | transação com `COMMIT`/`ROLLBACK`; o trigger barra conflito de horário |
+| Clientes | cadastra, edita e remove | `INSERT`, `UPDATE` e `DELETE` parametrizados |
+| Pendências | quem ainda precisa pagar e receita por profissional | view e consulta com `GROUP BY` |
+
+**Como rodar** (terminal do VS Code, na pasta do arquivo):
+
+```
+pip install mysql-connector-python
+set DB_PORT=3307
+set DB_PASSWORD=sua_senha
+python interface_salao.py
+```
+
+As variáveis são as mesmas da tabela acima (`DB_PASSWORD`, `DB_PORT`, `DB_HOST`, `DB_USER`, `DB_NAME`). Se `DB_PASSWORD` não for definida, uma janelinha pergunta a senha. No PowerShell, troque os `set` por `$env:DB_PORT = "3307"` e `$env:DB_PASSWORD = "sua_senha"`.
+
+**Como marcar um atendimento como pago**
+
+1. Abra a tela **Agenda** e clique no atendimento.
+2. Clique em **Registrar pagamento** e escolha a forma de pagamento.
+3. Confirme. A procedure grava a data de hoje e o valor total, a coluna **Pagamento** passa a mostrar "Pago" e o atendimento sai da tela **Pendências**.
+
+**Cuidados**
+
+- Cada consulta usa parâmetros (`%s`), como nos DAOs: nenhum texto digitado é colado dentro do SQL.
+- Os erros do banco aparecem em janelas de aviso. Por exemplo: "Conflito: a profissional já tem atendimento neste dia e horário." (trigger) e "Este agendamento já foi pago." (procedure).
+- A interface **não** cancela nem remarca atendimentos, não tem login e não desfaz um pagamento já registrado. Para corrigir um pagamento marcado por engano, use o Workbench: `UPDATE pagamento SET status = 'Pendente', data_pagamento = NULL WHERE codigo_agendamento = 3;` (troque o `3` pelo código do atendimento).
+- Marcar atendimento e registrar pagamento **gravam dados de verdade**. Para repetir a demonstração do zero, reinicie o banco.
+
 ---
 
 ## 15. Checklist dos requisitos
@@ -510,6 +548,7 @@ python main.py --pagar     # também paga o agendamento 3 (procedure)
 | 10 | Índice com `EXPLAIN` | seção 12 | Atendido |
 | 11 | Transação com `COMMIT`, `ROLLBACK` e ACID | seção 13 | Atendido |
 | Adicional | Conexão aplicação-BD (driver, consulta parametrizada, DAO) | seção 14, pasta `aplicacao_python/` | Atendido |
+| Extra | Interface gráfica (Tkinter) com view, função, procedure e transação | seção 14, `interface_salao.py` | Atendido |
 
 ---
 
@@ -548,6 +587,9 @@ Todas as consultas usam parâmetros (`%s`): o valor vai separado do comando, ent
 **Por que usar DAO?**
 Para concentrar o SQL em um só lugar. O resto do programa não precisa saber SQL, e uma mudança na tabela afeta só o DAO.
 
+**Como a interface registra um pagamento?**
+Ela chama a procedure `sp_registrar_pagamento`, que valida as regras (existe, não está cancelado, ainda não foi pago) e grava tudo numa transação. Se uma regra for violada, a mensagem do banco aparece numa janela de aviso.
+
 **O `ROLLBACK` desfaz o número do ID?**
 Os dados são desfeitos, mas o contador do `AUTO_INCREMENT` não volta. O próximo agendamento pode "pular" um número, e isso é normal.
 
@@ -575,3 +617,4 @@ Os dados são desfeitos, mas o contador do `AUTO_INCREMENT` não volta. O próxi
 | **Consulta parametrizada** | SQL com marcadores (`%s`) em que os valores vão separados, evitando SQL injection |
 | **SQL injection** | ataque que usa um campo de texto para inserir comandos SQL |
 | **DAO** | classe que concentra o acesso ao banco de uma entidade |
+| **Tkinter** | biblioteca do Python para criar janelas e telas |
