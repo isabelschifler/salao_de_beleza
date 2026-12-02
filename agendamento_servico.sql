@@ -3,6 +3,9 @@
 -- A chave primária é COMPOSTA: o par (agendamento, serviço)
 
 USE salao_beleza;
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS agendamento_servico;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS agendamento_servico (
     codigo_agendamento INT NOT NULL,
@@ -15,7 +18,6 @@ CREATE TABLE IF NOT EXISTS agendamento_servico (
 
 -- 05 - Dados de teste: AGENDAMENTO_SERVICO
 -- Precisa que agendamento e servico já tenham dados.
--- (rode UMA vez só; rodar de novo dá erro de chave duplicada)
 USE salao_beleza;
 
 INSERT INTO agendamento_servico (codigo_agendamento, codigo_servico, valor_cobrado) VALUES

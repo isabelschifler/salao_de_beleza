@@ -1,6 +1,9 @@
 -- 01 - Tabela PROFISSIONAL
 
 USE salao_beleza;
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS profissional;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS profissional (
     codigo_profissional INT AUTO_INCREMENT PRIMARY KEY,
@@ -11,7 +14,6 @@ CREATE TABLE IF NOT EXISTS profissional (
 );
 
 -- 01 - Dados de teste: PROFISSIONAL
--- (rode UMA vez só; rodar de novo duplica os dados)
 USE salao_beleza;
 
 INSERT INTO profissional (nome, especialidade, email, telefone) VALUES

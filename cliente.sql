@@ -1,6 +1,9 @@
 -- 02 - Tabela CLIENTE
 
 USE salao_beleza;
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS cliente;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS cliente (
     codigo_cliente  INT AUTO_INCREMENT PRIMARY KEY,
@@ -11,7 +14,6 @@ CREATE TABLE IF NOT EXISTS cliente (
 );
 
 -- 02 - Dados de teste: CLIENTE
--- (rode UMA vez só; rodar de novo duplica os dados)
 USE salao_beleza;
 
 INSERT INTO cliente (nome, data_nascimento, email, telefone) VALUES

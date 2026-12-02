@@ -1,6 +1,9 @@
 -- 04 - Tabela AGENDAMENTO
 
 USE salao_beleza;
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS agendamento;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS agendamento (
     codigo_agendamento  INT AUTO_INCREMENT PRIMARY KEY,
@@ -9,14 +12,14 @@ CREATE TABLE IF NOT EXISTS agendamento (
     status              VARCHAR(20) NOT NULL DEFAULT 'Agendado',
     observacoes         VARCHAR(255),
     codigo_profissional INT NOT NULL,   -- FK: quem atende
-    codigo_cliente      INT NOT NULL,   -- FK: quem foi atendida
+    codigo_cliente      INT NOT NULL,   --  uem foi atendida
     FOREIGN KEY (codigo_profissional) REFERENCES profissional(codigo_profissional),
     FOREIGN KEY (codigo_cliente)      REFERENCES cliente(codigo_cliente)
 );
 
 -- 04 - Dados de teste: AGENDAMENTO
 -- Precisa que profissional e cliente já tenham dados.
--- (rode UMA vez só; rodar de novo duplica os dados)
+
 USE salao_beleza;
 
 INSERT INTO agendamento (data_agendamento, horario, status, observacoes, codigo_profissional, codigo_cliente) VALUES
