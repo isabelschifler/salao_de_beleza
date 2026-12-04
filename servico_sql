@@ -1,6 +1,9 @@
 -- 03 - Tabela SERVICO (catálogo de serviços)
 
 USE salao_beleza;
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS servico;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE IF NOT EXISTS servico (
     codigo_servico  INT AUTO_INCREMENT PRIMARY KEY,
@@ -11,7 +14,6 @@ CREATE TABLE IF NOT EXISTS servico (
 );
 
 -- 03 - Dados de teste: SERVICO (catálogo)
--- (rode UMA vez só; rodar de novo duplica os dados)
 USE salao_beleza;
 
 INSERT INTO servico (nome, descricao, duracao_minutos, valor) VALUES

@@ -1,4 +1,3 @@
-
 USE salao_beleza;
 
 -- =====================================================================
@@ -18,6 +17,8 @@ FROM agendamento a
 JOIN cliente c      ON a.codigo_cliente = c.codigo_cliente
 JOIN profissional p ON a.codigo_profissional = p.codigo_profissional
 WHERE a.data_agendamento = '2026-10-05';
+
+-- o join vai ligar as duas tabelas usando uma coluna que existe nas duas
 
 -- CONSULTA 2: receita por profissional, só a partir de 100 (EXPLICADA)
 -- ÁLGEBRA:
@@ -51,7 +52,7 @@ JOIN pagamento pg  ON pg.codigo_agendamento = a.codigo_agendamento
 WHERE pg.status = 'Pendente';
 
 -- =====================================================================
--- ITEM 5 - DDL: ALTER TABLE (UNIQUE e CHECK = regras de negócio)
+-- ITEM 5 - DDL: ALTER TABLE
 -- =====================================================================
 
 --   ADD CONSTRAINT = adicionar restrição
@@ -61,10 +62,10 @@ WHERE pg.status = 'Pendente';
 ALTER TABLE cliente
     ADD CONSTRAINT uq_cliente_email UNIQUE (email);  -- duas clientes com o mesmo e-mail
 
- -- INSERT INTO cliente (nome, email) VALUES ('Teste', 'ana@email.com');
+    -- INSERT INTO cliente (nome, email) VALUES ('Teste', 'ana@email.com');
  
 ALTER TABLE profissional
-    ADD CONSTRAINT uq_profissional_email UNIQUE (email);   -- duas profissionais com o mesmo e-mail
+    ADD CONSTRAINT uq_profissional_email UNIQUE (email);   
 
 -- Serviço precisa ter duração positiva e valor não negativo
 ALTER TABLE servico
@@ -169,7 +170,7 @@ SELECT a.codigo_agendamento,                                                    
        GROUP_CONCAT(s.nome ORDER BY s.nome SEPARATOR ', ') AS servicos,       -- com o order by vai juntar o nome de dois serviços numa linha so
        SUM(asv.valor_cobrado)                   AS total_atendimento,   -- Soma o valor cobrado de todos os serviços do atendimento
        a.status                                 AS status_agendamento,
-       COALESCE(pg.status, 'Sem pagamento')     AS status_pagamento          -- se tiver vazio o pagamento, devolve ''sem pagamento'
+      COALESCE(pg.status, 'Sem pagamento')     AS status_pagamento          -- se não tiver pagamento, mostra Sem pagamento
 FROM agendamento a
 JOIN cliente c               ON a.codigo_cliente = c.codigo_cliente                -- cada ON Diz qual chave estrangeira liga as duas tabelas.
 JOIN profissional p          ON a.codigo_profissional = p.codigo_profissional
@@ -199,23 +200,17 @@ ORDER BY data_agendamento;                                  -- serve para ordena
 -- =====================================================================
 -- ITEM 8 - FUNCTION - total de um agendamento
 -- =====================================================================
+
 DROP FUNCTION IF EXISTS fn_total_agendamento;
 
-DELIMITER $$
 CREATE FUNCTION fn_total_agendamento(p_codigo_agendamento INT)
 RETURNS DECIMAL(10,2)
 READS SQL DATA
-BEGIN
-    DECLARE v_total DECIMAL(10,2);
-
-    SELECT COALESCE(SUM(valor_cobrado), 0)   -- soma o valor cobrado de todos os servicos -- o coalsce se nao tiver nenhum atendimento ai devolve 0
-      INTO v_total
-      FROM agendamento_servico
-     WHERE codigo_agendamento = p_codigo_agendamento;
-
-    RETURN v_total;
-END$$
-DELIMITER ;
+RETURN (
+    SELECT COALESCE(SUM(valor_cobrado), 0)
+    FROM agendamento_servico
+    WHERE codigo_agendamento = p_codigo_agendamento
+);
 
 -- PARA executar
 SELECT fn_total_agendamento(1) AS total_ag1;
@@ -224,14 +219,14 @@ FROM agendamento;
 SELECT fn_total_agendamento(999) AS inexistente;
 
 -- =====================================================================
--- ITEM 8 - PROCEDURE 
+-- ITEM 8 - PROCEDURE  -- registrar o pagamento 
 -- =====================================================================
 DROP PROCEDURE IF EXISTS sp_registrar_pagamento;
 
 DELIMITER $$
 CREATE PROCEDURE sp_registrar_pagamento(
-    IN p_codigo_agendamento INT,                   -- qual agendamento sera pago 
-    IN p_forma_pagamento    VARCHAR(30)              -- e qual a forma de pagamento
+    IN p_codigo_agendamento INT,
+    IN p_forma_pagamento    VARCHAR(30)
 )
 BEGIN
     DECLARE v_total      DECIMAL(10,2);
@@ -247,7 +242,7 @@ BEGIN
 
     START TRANSACTION;
 
-    SELECT status INTO v_status_ag               -- Busca o status do agendamento.
+    SELECT status INTO v_status_ag
       FROM agendamento
      WHERE codigo_agendamento = p_codigo_agendamento
        FOR UPDATE;
@@ -258,23 +253,23 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Agendamento cancelado não pode ser pago.';
     END IF;
 
-    SET v_total = fn_total_agendamento(p_codigo_agendamento);         -- reaproveita  a funcao, calculadando e se o total for zero = nao tem servico
+    SET v_total = fn_total_agendamento(p_codigo_agendamento);
     IF v_total <= 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Agendamento sem serviços.';
     END IF;
 
-    SELECT status INTO v_status_pag          -- Ver se já existe pagamento
+    SELECT status INTO v_status_pag
       FROM pagamento
      WHERE codigo_agendamento = p_codigo_agendamento
        FOR UPDATE;
 
     IF v_status_pag IS NULL THEN
         INSERT INTO pagamento (data_pagamento, valor, forma_pagamento, status, codigo_agendamento)
-        VALUES (CURDATE(), v_total, p_forma_pagamento, 'Pago', p_codigo_agendamento);         -- Não existia pagamento: cria um novo, já como "Pago", com a data de hoje (CURDATE()) e o total.
-    ELSEIF v_status_pag = 'Pago' THEN                                                           -- Já estava pago: recusa, para não cobrar duas vezes.
+        VALUES (CURDATE(), v_total, p_forma_pagamento, 'Pago', p_codigo_agendamento);
+    ELSEIF v_status_pag = 'Pago' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Este agendamento já foi pago.';
     ELSE
-        UPDATE pagamento                                            -- Existia um pagamento pendente: atualiza esse pagamento para "Pago", com data, valor e forma. O WHERE garante que só aquela linha muda.
+        UPDATE pagamento
            SET data_pagamento  = CURDATE(),
                valor           = v_total,
                forma_pagamento = p_forma_pagamento,
@@ -284,7 +279,7 @@ BEGIN
 
     COMMIT;
 
-    SELECT * FROM pagamento WHERE codigo_agendamento = p_codigo_agendamento;          -- Mostra o pagamento que ficou registrado
+    SELECT * FROM pagamento WHERE codigo_agendamento = p_codigo_agendamento;
 END$$
 DELIMITER ;
 
@@ -300,7 +295,7 @@ CALL sp_registrar_pagamento(4, 'Cartão');
 -- CALL sp_registrar_pagamento(999, 'Pix'); -- Agendamento não encontrado.
 
 -- =====================================================================
--- ITEM 9 - TRIGGER 
+-- ITEM 9 - TRIGGER - garante que nenhuma profissional atenda duas pessoas na msm hora
 -- =====================================================================
 DROP TRIGGER IF EXISTS trg_agendamento_sem_conflito;
 
@@ -352,7 +347,7 @@ WHERE data_agendamento = '2026-10-05'
 ORDER BY horario;
 
 -- =====================================================================
--- ITEM 11 - TRANSAÇÃO - Ela é como uma compra: ou o pedido inteiro é concluído, ou nada é cobrado.
+-- ITEM 11 - TRANSAÇÃO - exige que coloque data e servicos
 -- =====================================================================
 
 -- (A) COMMIT: tudo deu certo, grava de forma definitiva
